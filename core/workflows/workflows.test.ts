@@ -183,7 +183,7 @@ test("a new op goes through every stage, is merged, and the request ends done", 
     args: { id: r.id, home },
     agents: { planner: planning(), builder: building(), checker: approve },
   });
-  expect(run.value).toEqual({ state: "done", summary: "built thing:find (0 revision(s)): find things by a word" });
+  expect(run.value).toEqual({ state: "done", summary: "built thing:find (0 revision(s)), abc1234567" });
   expect(requests.get(r.id)).toMatchObject({
     state: "done",
     result: { commit: "abc1234567", command: "x thing:find --query lamp" },
@@ -863,7 +863,7 @@ test("a repair that reproduces is patched, checked and merged", async () => {
   expect(diagnose!.prompt).toContain("/b/1");
   expect(diagnose!.prompt).toContain("on the failed input where that changes nothing in the app (a read)");
   expect(patch!.prompt).toContain("goes through the step that failed");
-  expect(run.value).toEqual({ state: "done", summary: "repaired thing:list (0 revision(s)): the Name label is now Title" });
+  expect(run.value).toEqual({ state: "done", summary: "repaired thing:list (0 revision(s)), abc1234567" });
   expect(git.calls).toContain(`squash ${r.id} repair thing:list`);
 });
 

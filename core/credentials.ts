@@ -18,6 +18,12 @@ export interface Credentials {
  * PASSWORD. The file is gitignored, so a build's worktree never has one, and agents never sign in.
  */
 export const savedCredentials = (root: string, context: string): Credentials | undefined => {
+  const vars = credentialsFile(root, context);
+  const { USERNAME: username, PASSWORD: password } = vars ?? {};
+  return username && password ? { username, password } : undefined;
+};
+
+const credentialsFile = (root: string, context: string): Record<string, string> | undefined => {
   const file = join(envValue("CREDENTIALS_DIR") ?? root, `.env.${context}`);
   if (!existsSync(file)) return undefined;
   const vars: Record<string, string> = {};
@@ -25,8 +31,18 @@ export const savedCredentials = (root: string, context: string): Credentials | u
     const m = /^\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
     if (m) vars[m[1]!] = m[2]!.replace(/^(["'])(.*)\1$/, "$2");
   }
-  const { USERNAME: username, PASSWORD: password } = vars;
-  return username && password ? { username, password } : undefined;
+  return vars;
+};
+
+/**
+ * Why `.env.<context>` gave no credentials when it is there: its keys, never its values. A file
+ * written for another tool (WORKDAY_USERNAME) would otherwise leave a sign-in waiting for a person.
+ */
+export const credentialsProblem = (root: string, context: string): string | undefined => {
+  const vars = credentialsFile(root, context);
+  if (!vars || savedCredentials(root, context)) return undefined;
+  const keys = Object.keys(vars);
+  return `.env.${context} has no USERNAME and PASSWORD${keys.length ? ` (it has ${keys.join(", ")})` : ""}, so the sign-in waits for a person`;
 };
 
 /** How long after the password is sent a form still asking for it has turned it down. */

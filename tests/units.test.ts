@@ -7,6 +7,7 @@ import { awfArgs, describeRun, earlierSpans, formatCost, runUsage } from "../cor
 import { launch, openSignedIn, readSignIn, saveSession, signedInContext } from "../core/browser";
 import { callOf, parseArgs } from "../core/cli";
 import { Contexts } from "../core/contexts";
+import { credentialsProblem, savedCredentials } from "../core/credentials";
 import type { Domain } from "../core/domain";
 import { envName, envOverride } from "../core/env";
 import { InputError, OpError } from "../core/errors";
@@ -1013,5 +1014,24 @@ describe("redact", () => {
       '{"url": "https://x/cb?a=1&access_token=abc", "name": "keep"}',
     );
     expect(redact('data: "{\\"accessToken\\":\\"s\\"}"')).toBe('data: "{\\"accessToken\\":\\"[redacted]\\"}"');
+  });
+});
+
+describe("saved credentials", () => {
+  test("a .env.<context> with other keys says which it has, never their values", () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), "x-creds-")));
+    try {
+      writeFileSync(join(dir, ".env.sandbox"), "SITE_USERNAME=someone\nSITE_PASSWORD=secret\n");
+      expect(savedCredentials(dir, "sandbox")).toBeUndefined();
+      const problem = credentialsProblem(dir, "sandbox")!;
+      expect(problem).toContain("SITE_USERNAME, SITE_PASSWORD");
+      expect(problem).not.toContain("secret");
+      writeFileSync(join(dir, ".env.sandbox"), "USERNAME=someone\nPASSWORD=secret\n");
+      expect(savedCredentials(dir, "sandbox")).toEqual({ username: "someone", password: "secret" });
+      expect(credentialsProblem(dir, "sandbox")).toBeUndefined();
+      expect(credentialsProblem(dir, "other")).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

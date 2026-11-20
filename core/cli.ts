@@ -5,13 +5,26 @@ import { join } from "node:path";
 import { formatCost, runActivity, runRoot, runUsage, runUsages, stopRun, sumUsage } from "./awf";
 import { keepSignedIn, type OpenBrowser, signIn } from "./browser";
 import { Contexts } from "./contexts";
-import { savedCredentials } from "./credentials";
+import { credentialsProblem, savedCredentials } from "./credentials";
 import type { Domain } from "./domain";
 import { envName, envNumber, envOverride, envValue } from "./env";
 import { InputError, OpError, outcomeOf, PreconditionError, raise } from "./errors";
 import { isCliNoun, kebab, OP_NAME, opFolder } from "./names";
 import { domainRef, type HistoryLine, lastRun, loadOps, type OpEntry, opHelp, parseInput, type RunEnv, runOp } from "./ops";
-import { ago, commandLine, EXIT, fail, finish, firstLine, formatDuration, guardStdout, type NextHint, type Outcome, ok } from "./output";
+import {
+  ago,
+  commandLine,
+  EXIT,
+  fail,
+  finish,
+  firstLine,
+  formatDuration,
+  guardStdout,
+  type NextHint,
+  type Outcome,
+  ok,
+  progress,
+} from "./output";
 import { isTerminal, RETRYABLE, type RequestRecord, type RequestState, Requests } from "./requests";
 import { codeStamp, opsSession, pageCommand, pageCommandsOf, runSessionDaemon, sessionContext } from "./session";
 import { requestLines, stateOf, statusBoard } from "./watch";
@@ -259,6 +272,8 @@ const login = async (env: Env, args: ParsedArgs): Promise<Outcome> => {
   // Agents work in worktrees and never sign in; a person's credentials stay with the person.
   if (username !== undefined) refuseInWorktree(env, "a person signs in with a password");
   const credentials = username !== undefined ? { username, password: password! } : undefined;
+  const problem = env.domain.submitSignIn && !credentials ? credentialsProblem(env.domain.root, ctx.name) : undefined;
+  if (problem) progress(problem);
   await signIn(env.domain, env.contexts, ctx, { timeoutMs, headless: !!envValue("HEADLESS_LOGIN"), credentials });
   const continued = env.requests.signedIn(ctx.name);
   if (continued.length === 0) return ok(`signed in to ${ctx.name}`);

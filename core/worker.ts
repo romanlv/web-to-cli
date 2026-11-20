@@ -198,7 +198,12 @@ export const runWorker = async (
         writeJson(join(home, "worker.json"), {});
         return true;
       });
-      if (done) return;
+      if (done) {
+        // Left behind on purpose: say so, since the worker's exit is the last word a person may read.
+        for (const r of requests.list().filter((r) => r.state === "received" && r.waitingFor))
+          console.error(`${new Date().toISOString()} ${r.id}: left waiting for ${r.waitingFor}, which holds ${r.op}`);
+        return;
+      }
     }
     // Even after a last look that found work: what can't start (no slot, a lock) must not be looked at in a spin.
     await Bun.sleep(pollMs);

@@ -107,6 +107,7 @@ const workspace = ({ request, paths }: PromptRun, role: string): string => md`
   - Change files only there; never touch ${request.domain.root}.
   - Leave your changes uncommitted: the workflow commits them once they are verified and reviewed.
   - When only a person can settle something, answer with one specific question rather than guessing.
+  - A shell command longer than a few lines, or one with loops and nested expansions, goes in a script file in your scratch folder, run as \`bash {file}\`. Your harness may stop a one-liner it can't parse to ask a person, and nobody is there to answer.
 
   Before anything else, read:
   - ${coreAuthoring(paths)}: how any op is written

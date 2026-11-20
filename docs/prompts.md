@@ -31,6 +31,7 @@ You work on request R-0001, on branch req/R-0001, in the git worktree /repo/.sta
 - Change files only there; never touch /repo.
 - Leave your changes uncommitted: the workflow commits them once they are verified and reviewed.
 - When only a person can settle something, answer with one specific question rather than guessing.
+- A shell command longer than a few lines, or one with loops and nested expansions, goes in a script file in your scratch folder, run as `bash {file}`. Your harness may stop a one-liner it can't parse to ask a person, and nobody is there to answer.
 
 Before anything else, read:
 - /repo/.state/worktrees/R-0001/core/instructions/authoring.md: how any op is written
@@ -54,6 +55,7 @@ You work on request R-0001, on branch req/R-0001, in the git worktree /repo/.sta
 - Change files only there; never touch /repo.
 - Leave your changes uncommitted: the workflow commits them once they are verified and reviewed.
 - When only a person can settle something, answer with one specific question rather than guessing.
+- A shell command longer than a few lines, or one with loops and nested expansions, goes in a script file in your scratch folder, run as `bash {file}`. Your harness may stop a one-liner it can't parse to ask a person, and nobody is there to answer.
 
 Before anything else, read:
 - /repo/.state/worktrees/R-0001/core/instructions/authoring.md: how any op is written

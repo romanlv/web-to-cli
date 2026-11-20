@@ -147,6 +147,10 @@ const careful = values.careful ?? (interactive ? askYes("Does the site watch for
 const prefix = value("--prefix", values.prefix, "Environment variable prefix", `${cli.replace(/-/g, "_").toUpperCase()}CLI_`, checkPrefix);
 
 if (values.into) {
+  // What git tracks, when the template is a checkout: a draft not yet committed stays behind.
+  const listed = Bun.spawnSync(["git", "ls-files", "-z"], { cwd: TEMPLATE, stderr: "ignore" });
+  const tracked = listed.exitCode === 0 ? listed.stdout.toString().split("\0").filter(Boolean) : undefined;
+  const kept = tracked && new Set(tracked.flatMap((f) => f.split("/").map((_, i, parts) => parts.slice(0, i + 1).join("/"))));
   cpSync(TEMPLATE, root, {
     recursive: true,
     filter: (src) => {
@@ -154,6 +158,7 @@ if (values.into) {
       if (!rel) return true;
       const top = rel.split("/")[0]!;
       if (SKIP.has(top) || /^\.env/.test(rel.split("/").at(-1)!)) return false;
+      if (kept && !kept.has(rel)) return false;
       // The template's ops folder holds nothing but .gitkeep; a configured checkout copies no ops.
       return !/^site\/ops\/.+/.test(rel) || rel.endsWith(".gitkeep");
     },

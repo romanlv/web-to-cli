@@ -631,5 +631,7 @@ export const land = async (
   const { request } = run;
   const command = request.call ? commandLine(request.domain.name, request.call.argv) : `${request.domain.name} ${op} --help`;
   const done = `${DID[kind].past} ${op} (${checked.revisions} revision(s)): ${what}`;
-  return run.end("done", done, { summary: done, command, commit: merged.commit });
+  // The reason is the closing line people read; the intent is in the result's summary.
+  const line = `${DID[kind].past} ${op} (${checked.revisions} revision(s)), ${merged.commit.slice(0, 10)}`;
+  return run.end("done", line, { summary: done, command, commit: merged.commit });
 };

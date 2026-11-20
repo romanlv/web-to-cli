@@ -43,7 +43,7 @@ export const siteDomain = (overrides: Partial<Domain<SiteHelpers>> = {}): Domain
     dir: import.meta.dir,
     // Spelled out, not the parent of `dir`: the tests' fixture puts `dir` elsewhere and keeps this checkout.
     root: join(import.meta.dir, ".."),
-    helpers: (page) => siteHelpers(page),
+    helpers: (page, options) => siteHelpers(page, options),
     signInState,
     noSignIn: !SITE.signIn.required,
     readOnly: SITE.readOnly,

@@ -69,6 +69,10 @@ declines requests it rules out, so it is the main guardrail. Write what you know
 sets `readOnly: false` (and `maxRunning: 1` when builds would share test records) and replaces the
 read-only paragraphs as the comments there say.
 
+`tests/site.test.ts` tests the template's generic sign-in path and start page. A site whose
+`site.ts` replaces them on purpose (its own sign-in host, a start page that depends on the account)
+rewrites those two tests with its own values, or every build's checks fail on them.
+
 ## 5. First request
 
 ```sh

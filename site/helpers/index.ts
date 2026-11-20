@@ -52,7 +52,14 @@ export interface Listed<T> {
   more: boolean;
 }
 
-export const siteHelpers = (page: Page) => {
+/** What the run gives the helpers: the context's URL, and whether a write stops before its save. */
+export interface HelperOptions {
+  contextUrl: string;
+  dryRun: boolean;
+}
+
+// `options` is unused until the site writes: a save helper checks `options.dryRun` before it clicks.
+export const siteHelpers = (page: Page, _options: HelperOptions = { contextUrl: "", dryRun: false }) => {
   const helpers = {
     /** Open a path (or a URL on the site) and wait for its content; the site turning the person away is `RefusedError`. */
     async open(path: string): Promise<void> {
