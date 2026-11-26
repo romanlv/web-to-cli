@@ -189,6 +189,7 @@ The builder's exploring trace: /repo/.state/sessions/R-0001/trace.jsonl
 
 Write /repo/.state/worktrees/R-0001/site/ops/thing-find/op.ts from the trace and /repo/.state/worktrees/R-0001/site/ops/thing-find/notes.md, with both authoring.md files open, and the reference op authoring.md names, once it names one. If spec.md chose a way you didn't do the task through while exploring, do it that way once first, and write it in notes.md.
 - Use the helpers; add one to /repo/.state/worktrees/R-0001/site/helpers/ when a move holds for every screen and isn't there yet.
+- Before writing a move by hand (a dialog's Cancel, reading a record's page, picking from a prompt), search the other ops in /repo/.state/worktrees/R-0001/site/ops/ for it, by a label or test id it uses. One already written out there becomes a helper both ops call, in this change: the checker sends a second copy back.
 - Name every step.
 - Write it to spec.md: its inputs, outputs and errors, and the way in the app it names.
 - Read the output back from site, never from the input.
@@ -569,6 +570,7 @@ The builder's exploring trace: /repo/.state/sandboxes/R-0001/sessions/R-0001/tra
 
 Write /repo/.state/worktrees/R-0001/site/ops/thing-find/op.ts from the trace and /repo/.state/worktrees/R-0001/site/ops/thing-find/notes.md, with both authoring.md files open, and the reference op authoring.md names, once it names one. If spec.md chose a way you didn't do the task through while exploring, do it that way once first, and write it in notes.md.
 - Use the helpers; add one to /repo/.state/worktrees/R-0001/site/helpers/ when a move holds for every screen and isn't there yet.
+- Before writing a move by hand (a dialog's Cancel, reading a record's page, picking from a prompt), search the other ops in /repo/.state/worktrees/R-0001/site/ops/ for it, by a label or test id it uses. One already written out there becomes a helper both ops call, in this change: the checker sends a second copy back.
 - Name every step.
 - Write it to spec.md: its inputs, outputs and errors, and the way in the app it names.
 - Read the output back from site, never from the input.

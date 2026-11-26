@@ -600,6 +600,64 @@ test("a mapper change re-verifies the other ops too, and a change to the op and 
   expect(verified.slice(0, 2)).toEqual(["thing:find", "thing:list"]);
 });
 
+/** Ops with an op.ts and an example in the request's worktree, each importing the helpers named. */
+const opsImporting = (id: string, ops: Record<string, string[]>): string => {
+  const x = join(home, "worktrees", id, "x");
+  mkdirSync(join(x, "helpers"), { recursive: true });
+  writeFileSync(join(x, "main.ts"), 'import "./domain";\n');
+  writeFileSync(join(x, "domain.ts"), "export const d = 1;\n");
+  for (const [folder, helpers] of Object.entries(ops)) {
+    mkdirSync(join(x, "ops", folder), { recursive: true });
+    for (const h of helpers) writeFileSync(join(x, "helpers", `${h}.ts`), `export const ${h} = 1;\n`);
+    writeFileSync(join(x, "ops", folder, "op.ts"), helpers.map((h) => `import { ${h} } from "../../helpers/${h}";\n`).join(""));
+    writeFileSync(join(x, "ops", folder, "examples.json"), JSON.stringify([{ context: "acme", input: {} }]));
+  }
+  return x;
+};
+
+test("a helper change re-verifies only the ops that import it; a change to what main.ts loads, every op", async () => {
+  const ops = { "thing-find": ["a"], "thing-list": ["b"], "item-get": ["a"] };
+  for (const [changed, expected] of [
+    ["x/helpers/a.ts", ["item:get", "thing:find"]],
+    ["x/domain.ts", ["item:get", "thing:find", "thing:list"]],
+  ] as const) {
+    const r = file();
+    opsImporting(r.id, ops);
+    git.changedFiles = [changed];
+    verified.length = 0;
+    await testWorkflow(defineBuild(deps()), {
+      args: { id: r.id, home },
+      agents: { planner: planning(), builder: building(), checker: approve },
+    });
+    expect(verified.toSorted()).toEqual([...expected]);
+  }
+});
+
+test("a passing op is verified again only after a round changed its code; a failing one, every round", async () => {
+  for (const edits of [false, true]) {
+    const r = file();
+    const x = opsImporting(r.id, { "thing-find": ["a"] });
+    verifies = [failed("timeout at fill name"), passed()];
+    verified.length = 0;
+    // Written during the turn, as an agent would.
+    const lastRevise = (summary: string) =>
+      answer(DONE, () => {
+        if (edits) writeFileSync(join(x, "ops", "thing-find", "op.ts"), 'import { a } from "../../helpers/a";\nexport const col = 2;\n');
+        return { kind: "done", summary };
+      });
+    await testWorkflow(defineBuild(deps()), {
+      args: { id: r.id, home },
+      agents: {
+        planner: planning(),
+        builder: [...building(), done("fixed the wait"), lastRevise("fixed the spec")],
+        checker: [answer(REVIEW, { findings: [{ where: "spec.md:3", problem: "says the wrong limit", severity: "blocking" }] }), approve],
+      },
+    });
+    // The failed verify, the pass after it, then the review's round: verified again only if it edited op.ts.
+    expect(verified).toEqual(edits ? ["thing:find", "thing:find", "thing:find"] : ["thing:find", "thing:find"]);
+  }
+});
+
 test("a dryRun example runs with --dry-run and passes only when the op stopped before its save", async () => {
   const r = file();
   const worktree = join(home, "worktrees", r.id);

@@ -204,8 +204,8 @@ const stable = (value: unknown): string =>
     v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v,
   ) ?? "";
 
-/** Between two of verify's calls on the app. */
-const VERIFY_PAUSE_MS = 3_000;
+/** Before each of verify's calls on the app after the first: a page load gets a person's pause, a direct call (no page) a short one. */
+const VERIFY_PAUSE_MS = { browser: 3_000, direct: 500 };
 
 const verify = async (worktree: string, request: RequestRecord, op: string): Promise<Verified> => {
   const dir = opDirIn(domainIn(worktree, request), op);
@@ -224,7 +224,7 @@ const verify = async (worktree: string, request: RequestRecord, op: string): Pro
   const ways = direct ? [false, true] : [false];
   for (const [example, browser] of mine.flatMap((e) => ways.map((b) => [e, b] as const))) {
     // At a person's pace: a merge verifies every op when shared code changed, and the app limits each account.
-    if (runs.length) await Bun.sleep(VERIFY_PAUSE_MS);
+    if (runs.length) await Bun.sleep(direct && !browser ? VERIFY_PAUSE_MS.direct : VERIFY_PAUSE_MS.browser);
     const { stdout, exitCode } = await runCli(worktree, request, [
       op,
       "--input-json",

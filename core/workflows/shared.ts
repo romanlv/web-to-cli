@@ -11,9 +11,10 @@ import { type AgentRef, defineWorkflow, type JsonValue, type SandboxRef, type Wo
 import Type from "typebox";
 import { envName, envValue } from "../env";
 import * as prompts from "../instructions/prompts";
-import { opFromFolder } from "../names";
+import { opFolder, opFromFolder } from "../names";
 import { commandLine } from "../output";
 import { isSignInQuestion, isTerminal, REQUEST_ID, type RequestKind, type RequestRecord, Requests, signInQuestion } from "../requests";
+import { affects, fingerprint } from "./affected";
 import { loadConfig, type Role, type WorkflowConfig } from "./config";
 import { type CheckScope, cliEnv, type Deps, domainIn, entryIn, examplesIn, realDeps, type Verified } from "./deps";
 import { type SandboxPaths, sandboxPaths, shellEnv, widen } from "./sandbox";
@@ -392,18 +393,6 @@ const openTeam = (run: RequestRun): Team => {
 };
 
 // ── Verify, review, revise ────────────────────────────────────────────────────────────────────────
-/** Code every op may run: core and the domain's `.ts` outside its ops (helpers, model, mappers, domain.ts), but not their tests. */
-const sharedCodeIn = (paths: Paths, files: string[]): boolean => {
-  const domain = relative(paths.worktree, paths.domainDir);
-  return files.some(
-    (f) =>
-      f.endsWith(".ts") &&
-      !f.endsWith(".test.ts") &&
-      (f.startsWith("core/") || f.startsWith(`${domain}/`)) &&
-      !f.startsWith(`${domain}/ops/`),
-  );
-};
-
 /** Every op with an example for this context, as the worktree has them now, and every op whose examples.json can't be read, so verify says so. */
 const opsWithExamples = (paths: Paths, context: string): string[] => {
   const ops = join(paths.domainDir, "ops");
@@ -418,9 +407,13 @@ const opsWithExamples = (paths: Paths, context: string): string[] => {
   return readdirSync(ops).filter(verifiable).map(opFromFolder);
 };
 
+/** Each op's last passing verify in this process, by worktree, context and op, with the code it ran. */
+const lastPassed = new Map<string, { print: string; result: Verified }>();
+
 /**
- * Verify the op on every example for the context, and every other op too when shared code changed
- * (on the branch, or on main since `mainSince`): code another op runs may have broken it.
+ * Verify the op, and every other op a change can break (on the branch, or on main since `mainSince`):
+ * code another op imports may have broken it. An op whose code and examples are as they were when it
+ * last passed in this run is not called again.
  */
 const verifyAll = async (
   run: RequestRun,
@@ -428,18 +421,28 @@ const verifyAll = async (
   mainSince?: string,
 ): Promise<{ ok: boolean; signedOut: boolean; results: Verified[] }> => {
   const { request, paths, deps } = run;
-  const results = [await deps.verify(paths.worktree, request, op)];
+  const domain = relative(paths.worktree, paths.domainDir);
+  const verifyOne = async (name: string): Promise<Verified> => {
+    const key = `${paths.worktree}\0${request.context}\0${name}`;
+    const print = fingerprint(paths.worktree, domain, opFolder(name));
+    const last = lastPassed.get(key);
+    if (print && last?.print === print) return last.result;
+    const result = await deps.verify(paths.worktree, request, name);
+    if (print && result.ok) lastPassed.set(key, { print, result });
+    else lastPassed.delete(key);
+    return result;
+  };
+  const results = [await verifyOne(op)];
   const changed = [
     ...(await deps.git.changed(paths.worktree)),
     ...(mainSince ? await deps.git.changedOnMain(paths.worktree, mainSince) : []),
   ];
-  if (sharedCodeIn(paths, changed)) {
-    for (const other of opsWithExamples(paths, request.context).filter((o) => o !== op)) {
-      const result = await deps.verify(paths.worktree, request, other);
-      // Only a regression counts: an op that fails on main as well is not this change's to fix.
-      if (!result.ok && !result.signedOut && !(await deps.verify(request.domain.root, request, other)).ok) continue;
-      results.push(result);
-    }
+  const reach = affects(paths.worktree, domain, changed);
+  for (const other of opsWithExamples(paths, request.context).filter((o) => o !== op && reach.op(opFolder(o)))) {
+    const result = await verifyOne(other);
+    // Only a regression counts: an op that fails on main as well is not this change's to fix.
+    if (!result.ok && !result.signedOut && !(await deps.verify(request.domain.root, request, other)).ok) continue;
+    results.push(result);
   }
   return { ok: results.every((v) => v.ok), signedOut: results.some((v) => v.signedOut), results };
 };
