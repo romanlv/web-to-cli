@@ -145,7 +145,7 @@ A request records the context it was filed in, and its run works as that account
 - `site request:status R-0012 [--wait]` — state, the stage it is in, the awf run id, and the result, the reason it stopped, or the question it is waiting on. While it waits, it shows each stage of the run with its time, and the running one's turn, agent and last step, from awf's view of the run (`awf runs <id> --json` and its `turns.jsonl`)
 - `site requests [--state building]` — the ledger, newest first
 - `site request:answer R-0012 "…"` — answer a blocked request's question; its run continues from the stage that asked
-- `site request:cancel R-0012 ["why"]` — end a request that isn't finished: its run, if one is going, is stopped, and its worktree removed. A retry takes it up again from the start
+- `site request:cancel R-0012 ["why"]` — end a request that isn't finished: its run, if one is going, is stopped, and its worktree removed. A retry takes it up again from the start. A failed one can be cancelled too: after an op is fixed by hand, that ends the broken mark its failed repair left
 - `site request:retry R-0012` — put a failed, deferred or cancelled request back in the queue. It continues from the stage that stopped, unless its run completed (deferred, a flaky repair) or its worktree is gone (cancelled): then it starts again from the first stage
 
 Detail beyond that is awf's: `awf runs R-0012` and `awf logs R-0012`.
@@ -156,7 +156,7 @@ Every request is kept, whatever happens to it, in `.state/requests/`: `ledger.js
 
 ```
 received ─▶ building ─▶ done
-   │           ├──────▶ failed  ─▶ (retry)
+   │           ├──────▶ failed  ─▶ (retry), or cancelled once fixed by hand
    │           ├──────▶ blocked ─▶ (answer) ─▶ received
    │           ├──────▶ deferred ─▶ (retry)    needs something the tool cannot get yet
    │           ├──────▶ declined               out of scope, unsafe, or too vague to act on

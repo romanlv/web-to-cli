@@ -398,7 +398,10 @@ const COMMANDS: Record<string, Command> = {
     run: retryRequest,
   },
   "request:cancel": {
-    help: { section: "requests", lines: [`request:cancel <id> ["<why>"]   stop it, and its run if one is going`] },
+    help: {
+      section: "requests",
+      lines: [`request:cancel <id> ["<why>"]   stop it, and its run if one is going; a failed repair, once fixed by hand`],
+    },
     run: cancelRequest,
   },
   "request:worker": { run: work },

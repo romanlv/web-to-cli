@@ -340,6 +340,19 @@ describe("request ledger", () => {
     const change = requests.file({ kind: "change", op: "x:y", text: "fix it", context: "acme", domain: domain() });
     requests.update(change.id, () => ({ state: "done" }));
     expect(requests.brokenBy("x:y")).toBeUndefined();
+    // A fix made by hand closes the failed repair.
+    const other = requests.fileOrJoinRepair({
+      kind: "repair",
+      op: "x:z",
+      text: "x:z failed",
+      context: "acme",
+      domain: domain(),
+      failure,
+    }).record;
+    requests.update(other.id, () => ({ state: "failed", reason: "patch: timed-out" }));
+    expect(requests.brokenBy("x:z")?.id).toBe(other.id);
+    expect(requests.cancel(other.id, "fixed by hand")).toMatchObject({ state: "cancelled", reason: "fixed by hand" });
+    expect(requests.brokenBy("x:z")).toBeUndefined();
     expect(repair({ ...failure, step: "open page" })).toMatchObject({ joined: false });
   });
 

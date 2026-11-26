@@ -276,7 +276,8 @@ export class Requests {
     return this.update(
       id,
       (r) => {
-        if (isTerminal(r.state)) throw new PreconditionError(`${id} is ${r.state} already`);
+        // A failed one is closed too: a fix made by hand says so here, which ends the op's broken mark (brokenBy).
+        if (isTerminal(r.state) && r.state !== "failed") throw new PreconditionError(`${id} is ${r.state} already`);
         // Its worktree goes with it, so a retry starts it again from its first stage.
         return { state: "cancelled", reason, waitingFor: undefined, question: undefined, redo: true };
       },

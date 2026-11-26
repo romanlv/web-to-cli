@@ -267,6 +267,7 @@ export const runOp = async (
       ...fail(`${entry.name} is broken: its repair ${broken.id} failed (${broken.reason ?? "no reason given"})`, EXIT.PENDING, [
         { hint: "see why", cmd: `${domain.name} request:status ${broken.id}` },
         { hint: "try the repair again", cmd: `${domain.name} request:retry ${broken.id}` },
+        { hint: "fixed by hand: close it", cmd: `${domain.name} request:cancel ${broken.id} "<the fix>"` },
       ]),
       request: broken.id,
     };
