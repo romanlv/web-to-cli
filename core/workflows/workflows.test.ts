@@ -58,7 +58,7 @@ const fakeGit = (): FakeGit => {
   const g: FakeGit = {
     calls: [],
     changedFiles: ["x/ops/thing-find/op.ts"],
-    mainFiles: [],
+    mainFiles: ["x/helpers/index.ts"],
     bases: [],
     current: "base0",
     conflicts: 0,
@@ -813,8 +813,19 @@ test("when main moved, the op is checked again before it lands", async () => {
   expect(run.value.state).toBe("done");
 });
 
+test("when main moved only outside the CLI's folder, the op lands without checking again", async () => {
+  git.bases = ["moved"];
+  git.mainFiles = [];
+  const r = file();
+  const run = await testWorkflow(defineBuild(deps()), { args: { id: r.id, home }, earlier: { stages: recordedUpTo("check") } });
+  expect(verified).toEqual([]);
+  expect(git.calls).toContain(`ff req/${r.id}`);
+  expect(run.value.state).toBe("done");
+});
+
 test("a fix made while re-checking after a rebase is committed before it lands", async () => {
   git.bases = ["moved"];
+  git.mainFiles = ["x/helpers/index.ts"];
   verifies = [failed("broke on the new main"), passed()];
   const r = file();
   const run = await testWorkflow(defineBuild(deps()), {
@@ -829,6 +840,7 @@ test("a fix made while re-checking after a rebase is committed before it lands",
 });
 
 test("a merge redone after a block checks again against what was approved", async () => {
+  git.mainFiles = ["x/helpers/index.ts"];
   const r = file();
   const run = await testWorkflow(defineBuild(deps()), {
     args: { id: r.id, home },
@@ -936,6 +948,7 @@ test("a sandboxed repair's agents read the op's failure bundles, those that join
   const paths = sandboxPaths(r);
   expect(sandboxSpec(r, "/wt", paths).read).toContain(join(home, "failures", "thing-list"));
   expect(sandboxSpec(file(), "/wt", paths).read!.filter((path) => path.startsWith(join(home, "failures")))).toEqual([]);
+  expect(sandboxSpec(file(), "/wt", paths).read).toContain("/wt");
 });
 
 test("a repair of a direct way is diagnosed from its calls, not a screenshot", async () => {

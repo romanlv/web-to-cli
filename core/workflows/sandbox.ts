@@ -1,4 +1,5 @@
-// Where sandboxed agents live: srt, writing only the worktree, a CLI home of the request's own and
+// Where sandboxed agents live: srt, writing only the worktree (in a larger repository, the CLI's folder
+// of it, the rest readable), a CLI home of the request's own and
 // a short socket directory. They read their context's saved sign-in where it is (and may rewrite its auth.json), and a repair's
 // agents the op's failure bundles. Their checks are ci:sandbox: `awf test` can't run under srt, nor
 // the e2e tests, whose mock app can't take a port, so those run on the host only. The worktree gets
@@ -10,6 +11,7 @@ import { realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { InlineSandboxSpec } from "agentswf/workflow";
 import { browserEndpoint } from "../browser-server";
+import { checkoutAround, checkoutOf } from "../checkout";
 import { envName } from "../env";
 import { opFolder } from "../names";
 import type { RequestRecord } from "../requests";
@@ -46,7 +48,13 @@ export const sandboxSpec = (request: RequestRecord, worktree: string, paths: San
     // The context's auth.json too, not its folder (the person's browser profile is there): an app
     // that rotates its tokens has each new one saved, or the host's sign-in dies with the build's refresh.
     write: [worktree, paths.home, paths.sockets, join(contexts, request.context, "auth.json")],
-    read: [join(contexts, "config.json"), join(contexts, request.context), ...failures],
+    // The whole checkout, when the worktree is the CLI's folder of a larger one: git and the CLI read its .git.
+    read: [
+      checkoutAround(worktree, checkoutOf(request.domain.root).prefix),
+      join(contexts, "config.json"),
+      join(contexts, request.context),
+      ...failures,
+    ],
     sockets: [paths.sockets],
     srt: {},
   };

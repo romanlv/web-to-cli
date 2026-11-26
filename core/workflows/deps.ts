@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import type { SandboxSpec } from "agentswf/workflow";
 import { $ } from "bun";
+import { checkoutAround, checkoutOf } from "../checkout";
 import { savedCredentials } from "../credentials";
 import { ENV_PREFIX, envName } from "../env";
 import { opFolder } from "../names";
@@ -38,18 +39,25 @@ export interface Verified {
 }
 
 export interface Git {
-  /** The worktree for a request on its own branch from main, with the checkout's dependencies linked in. Safe to repeat. */
+  /**
+   * The worktree for a request on its own branch from main, with the checkout's dependencies linked
+   * in. `worktree` is the CLI's folder in it: in a larger repository, the whole repository is checked
+   * out around it. Safe to repeat.
+   */
   ensureWorktree(root: string, worktree: string, branch: string): Promise<void>;
-  /** Squash everything on the branch, uncommitted work included, into one commit on its base. Undefined when nothing changed. */
+  /**
+   * Squash what the branch changed in the CLI's folder, uncommitted work included, into one commit on
+   * its base; nothing outside the folder is committed. Undefined when nothing changed.
+   */
   squash(worktree: string, message: string): Promise<string | undefined>;
   /** The commit the branch is based on. */
   base(worktree: string): Promise<string>;
   /** Rebase on main; a conflict is aborted and named. */
   rebase(worktree: string): Promise<{ ok: true } | { ok: false; conflict: string }>;
   rebaseInProgress(worktree: string): Promise<boolean>;
-  /** Files the worktree changes against main, uncommitted and untracked ones included. */
+  /** Files the worktree changes against main, uncommitted and untracked ones included, from the CLI's folder. */
   changed(worktree: string): Promise<string[]>;
-  /** Files main changed since `from`. */
+  /** Files main changed since `from`, in the CLI's folder and from it. */
   changedOnMain(worktree: string, from: string): Promise<string[]>;
   /** The commit on main with this exact message, if one landed. */
   landed(root: string, message: string): Promise<string | undefined>;
@@ -89,28 +97,35 @@ const lines = (out: string): string[] => (out ? out.split("\n") : []);
 
 export const realGit: Git = {
   async ensureWorktree(root, worktree, branch) {
-    if (!existsSync(worktree)) {
+    const checkout = checkoutAround(worktree, checkoutOf(root).prefix);
+    if (!existsSync(checkout)) {
       await $`git worktree prune`.cwd(root).quiet().nothrow();
       const exists = (await $`git rev-parse --verify --quiet refs/heads/${branch}`.cwd(root).quiet().nothrow()).exitCode === 0;
-      await git(root, "worktree", "add", "-q", ...(exists ? [worktree, branch] : ["-b", branch, worktree, "main"]));
+      await git(root, "worktree", "add", "-q", ...(exists ? [checkout, branch] : ["-b", branch, checkout, "main"]));
     }
+    if (!existsSync(worktree)) throw new Error(`main has no ${checkoutOf(root).prefix}: commit the CLI to main before building in it`);
     // A worktree has no node_modules of its own; the checkout's serve it.
     const modules = join(worktree, "node_modules");
     if (!existsSync(modules)) symlinkSync(join(root, "node_modules"), modules);
   },
   async squash(worktree, message) {
-    await git(worktree, "add", "-A");
-    await git(worktree, "reset", "--soft", await git(worktree, "merge-base", "HEAD", "main"));
+    await git(worktree, "reset", "-q", "--soft", await git(worktree, "merge-base", "HEAD", "main"));
+    // Staged afresh from the CLI's folder (`.`), so what the branch changed elsewhere stays out.
+    await git(worktree, "reset", "-q");
+    await git(worktree, "add", "-A", "--", ".");
     const staged = await $`git diff --cached --quiet`.cwd(worktree).quiet().nothrow();
     if (staged.exitCode === 0) return undefined;
     await git(worktree, "commit", "-q", "--no-verify", "-m", message);
+    // What is left changes files outside the folder: dropped, as the rebase that follows needs them clean.
+    await git(worktree, "reset", "-q", "--hard");
+    await git(worktree, "clean", "-fdq", ":/");
     return git(worktree, "rev-parse", "HEAD");
   },
   base: (worktree) => git(worktree, "merge-base", "HEAD", "main"),
   async rebase(worktree) {
     const result = await $`git rebase main`.cwd(worktree).quiet().nothrow();
     if (result.exitCode === 0) return { ok: true };
-    const conflict = (await git(worktree, "diff", "--name-only", "--diff-filter=U")) || result.stderr.toString().trim();
+    const conflict = (await git(worktree, "diff", "--name-only", "--relative", "--diff-filter=U")) || result.stderr.toString().trim();
     await $`git rebase --abort`.cwd(worktree).quiet().nothrow();
     return { ok: false, conflict };
   },
@@ -121,11 +136,11 @@ export const realGit: Git = {
   },
   async changed(worktree) {
     // Against where the branch left main: what main gained since is not this change.
-    const tracked = lines(await git(worktree, "diff", "--name-only", await git(worktree, "merge-base", "HEAD", "main")));
+    const tracked = lines(await git(worktree, "diff", "--name-only", "--relative", await git(worktree, "merge-base", "HEAD", "main")));
     const untracked = lines(await git(worktree, "ls-files", "--others", "--exclude-standard"));
     return [...new Set([...tracked, ...untracked])];
   },
-  changedOnMain: async (worktree, from) => lines(await git(worktree, "diff", "--name-only", from, "main")),
+  changedOnMain: async (worktree, from) => lines(await git(worktree, "diff", "--name-only", "--relative", from, "main")),
   async landed(root, message) {
     const log = lines(await git(root, "log", "main", "-n", "200", "--format=%H%x09%s"));
     return log.map((line) => line.split("\t")).find(([, subject]) => subject === message)?.[0];
@@ -137,7 +152,7 @@ export const realGit: Git = {
     return git(root, "rev-parse", "HEAD");
   },
   async removeWorktree(root, worktree, branch) {
-    await $`git worktree remove --force ${worktree}`.cwd(root).quiet().nothrow();
+    await $`git worktree remove --force ${checkoutAround(worktree, checkoutOf(root).prefix)}`.cwd(root).quiet().nothrow();
     await $`git branch -D ${branch}`.cwd(root).quiet().nothrow();
   },
 };

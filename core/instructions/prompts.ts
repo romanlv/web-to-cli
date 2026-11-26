@@ -9,6 +9,7 @@
 // authoring.md, and what its app and each context are like is its knowledge/. The instructions send
 // agents to read them.
 import { join } from "node:path";
+import { checkoutOf } from "../checkout";
 import { commandLine } from "../output";
 import { type RequestRecord, signInQuestion } from "../requests";
 import { type CheckScope, opDirIn, SCRIPTS, type Verified } from "../workflows/deps";
@@ -98,12 +99,20 @@ const runAndCheck = ({ request, paths }: PromptRun, op: string): string => md`
 const testData = ({ paths }: PromptRun): string =>
   `Change in the app only what ${paths.domainDir}/authoring.md, under "Test data", allows. Page commands have no dry run: stop before a step that would change anything else. An op's saving step can be tried with --dry-run.`;
 
+/** The worktree, or its folder the CLI is when a larger repository holds it, where nothing outside is committed. */
+const where = (request: RequestRecord, paths: Paths): string => {
+  const { prefix } = checkoutOf(request.domain.root);
+  return prefix
+    ? `${paths.worktree}, the folder ${prefix} of a git worktree of the whole repository (nothing outside the folder is committed)`
+    : `the git worktree ${paths.worktree}`;
+};
+
 // ── Instructions ──────────────────────────────────────────────────────────────────────────────────
 /** Where the planner and the builders work, and what they read first. */
 const workspace = ({ request, paths }: PromptRun, role: string): string => md`
   You ${role} ops for \`${request.domain.name}\`, a CLI that runs ${request.domain.name} tasks by driving a real browser. Each op is a folder of plain files under ${paths.domainDir}/ops/ that people read and the CLI runs as code, with no model in the loop.
 
-  You work on request ${request.id}, on branch ${paths.branch}, in the git worktree ${paths.worktree}.
+  You work on request ${request.id}, on branch ${paths.branch}, in ${where(request, paths)}.
   - Change files only there; never touch ${request.domain.root}.
   - Leave your changes uncommitted: the workflow commits them once they are verified and reviewed.
   - When only a person can settle something, answer with one specific question rather than guessing.

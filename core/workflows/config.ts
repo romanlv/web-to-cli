@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { RuntimeSelection } from "agentswf/workflow";
+import { checkoutOf } from "../checkout";
 
 const CONFIG_FILE = "workflows.json";
 
@@ -65,11 +66,12 @@ export const loadConfig = (root: string): WorkflowConfig => {
     for (const [key, value] of Object.entries(sandbox)) {
       if (!REACH.includes(key)) bad(`unknown sandbox field "${key}" (fields: ${REACH.join(", ")})`);
       if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) bad(`sandbox.${key} must be a list of strings`);
-      // The host runs the checkout's code, so agents change it only through their worktree.
+      // The host runs the checkout's code, so agents change it only through their worktree; in a larger repository, any of it.
+      const { repo } = checkoutOf(root);
       if (key === "write")
         for (const path of value as string[]) {
           const at = resolve(root, path);
-          if (at === root || at.startsWith(`${root}/`) || root.startsWith(`${at}/`))
+          if (at === repo || at.startsWith(`${repo}/`) || repo.startsWith(`${at}/`))
             bad(`sandbox.write "${path}" reaches the checkout; agents write only their worktree there`);
         }
     }

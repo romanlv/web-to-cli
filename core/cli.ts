@@ -1,9 +1,8 @@
 // The whole interface: commands in, text or the --json envelope out. A domain's entry point calls
 // `main(domain)`; nothing here knows which app the domain drives.
-import { existsSync, statSync } from "node:fs";
-import { join } from "node:path";
 import { formatCost, runActivity, runRoot, runUsage, runUsages, stopRun, sumUsage } from "./awf";
 import { keepSignedIn, type OpenBrowser, signIn } from "./browser";
+import { checkoutOf } from "./checkout";
 import { Contexts } from "./contexts";
 import { credentialsProblem, savedCredentials } from "./credentials";
 import type { Domain } from "./domain";
@@ -124,8 +123,7 @@ export const main = async (domain: Domain, argv = process.argv.slice(2)): Promis
   if (domain.browserChannel) process.env[envName("BROWSER_CHANNEL")] ??= domain.browserChannel;
   if (domain.hideAutomation) process.env[envName("HIDE_AUTOMATION")] ??= "1";
   const json = argv.includes("--json");
-  const git = join(domain.root, ".git");
-  const worktree = domain.worktree ?? (existsSync(git) && statSync(git).isFile());
+  const worktree = domain.worktree ?? checkoutOf(domain.root).buildWorktree;
   const env: Env = {
     domain,
     contexts: new Contexts(domain.home, domain.name),

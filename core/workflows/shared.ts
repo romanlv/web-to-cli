@@ -9,6 +9,7 @@ import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join, relative } from "node:path";
 import { type AgentRef, defineWorkflow, type JsonValue, type SandboxRef, type WorkflowContext, type WorkflowMeta } from "agentswf/workflow";
 import Type from "typebox";
+import { checkoutOf, cliIn } from "../checkout";
 import { envName, envValue } from "../env";
 import * as prompts from "../instructions/prompts";
 import { opFolder, opFromFolder } from "../names";
@@ -156,8 +157,12 @@ const envLine = (env: Record<string, string>): string =>
     .map(([k, v]) => `${k}=${v}`)
     .join(" ");
 
-const worktreeOf = (request: RequestRecord): string => join(request.domain.home, "worktrees", request.id);
-const branchOf = (request: RequestRecord): string => `req/${request.id}`;
+/** The CLI's folder in the request's worktree: the worktree itself, or its folder of a larger repository. */
+const worktreeOf = (request: RequestRecord): string =>
+  cliIn(join(request.domain.home, "worktrees", request.id), checkoutOf(request.domain.root).prefix);
+/** In a larger repository, named for the CLI too, as several CLIs there each count requests from R-0001. */
+const branchOf = (request: RequestRecord): string =>
+  checkoutOf(request.domain.root).prefix ? `req/${request.domain.name}/${request.id}` : `req/${request.id}`;
 
 export const pathsFor = (
   request: RequestRecord,
@@ -585,6 +590,8 @@ const mergeToMain = async (
       if (await git.rebaseInProgress(paths.worktree)) return run.workflow.stop("the rebase on main was left unfinished");
     }
     const base = await git.base(paths.worktree);
+    // In a larger repository main moves with every commit to it; only one in the CLI's folder is checked again.
+    if (base !== approved && !(await git.changedOnMain(paths.worktree, approved)).length) approved = base;
     if (base !== approved) {
       // What main brought is checked again; only a change that broke something goes back to review.
       const { found } = await verifyAndCheck(run, op, approved, "full");
