@@ -58,6 +58,8 @@ export default defineOp({
 - **`--dry-run`** (`dryRun` in the op's context) stops before the last save, and throws
   `DryRunReached` there. An op with several saves stops before the last one only, so a dry run fills
   everything and saves nothing it shouldn't. An op that only reads ignores it.
+  Let `DryRunReached` pass without closing the form: core screenshots the page as the op leaves it,
+  as the dry run's evidence, and a dry run's browser closes after the call.
 - **Never return, log or save a credential's value** (a token, an API key, a signing secret), only
   what describes it (its name, when it was made). `page:requests` shows such values in JSON bodies
   as `[redacted]`.
