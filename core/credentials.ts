@@ -6,6 +6,7 @@ import { join } from "node:path";
 import type { Page } from "playwright";
 import type { Domain } from "./domain";
 import { envValue } from "./env";
+import { OpError, PreconditionError } from "./errors";
 import { progress } from "./output";
 
 export interface Credentials {
@@ -66,7 +67,12 @@ export const submitCredentials = async (
 ): Promise<SignInWait> => {
   const as = `the sign-in as ${credentials.username}`;
   progress(`signing in to ${url} as ${credentials.username}`);
-  await submit(page, credentials);
+  try {
+    await submit(page, credentials);
+  } catch (err) {
+    if (err instanceof OpError) throw err;
+    throw new PreconditionError(`${as} failed: ${(err as Error).message}`);
+  }
   // A form still asking for the password this long after it was sent turned it down: a fixed wait,
   // not SIGNIN_WAIT_MS, which is how long a loaded page may take to say whether it is signed in.
   const refusedBy = Date.now() + TURNED_DOWN_MS;

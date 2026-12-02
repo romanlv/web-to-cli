@@ -7,10 +7,10 @@ import { awfArgs, describeRun, earlierSpans, formatCost, runUsage } from "../cor
 import { launch, openSignedIn, readSignIn, saveSession, signedInContext } from "../core/browser";
 import { callOf, parseArgs } from "../core/cli";
 import { Contexts } from "../core/contexts";
-import { credentialsProblem, savedCredentials } from "../core/credentials";
+import { credentialsProblem, savedCredentials, submitCredentials } from "../core/credentials";
 import type { Domain } from "../core/domain";
 import { envName, envOverride } from "../core/env";
-import { InputError, OpError } from "../core/errors";
+import { InputError, OpError, PreconditionError } from "../core/errors";
 import { redact } from "../core/network";
 import { callArgv, loadOps, type OpEntry, opHelp, parseInput, runOp } from "../core/ops";
 import { EXIT, formatDuration, progress, progressInto } from "../core/output";
@@ -1046,5 +1046,15 @@ describe("saved credentials", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  test("a site's sign-in that throws ends the call as a precondition, saying whose sign-in failed", async () => {
+    const submit = async () => {
+      throw new Error("no verification code arrived");
+    };
+    const page = {} as Parameters<typeof submitCredentials>[1];
+    const failed = submitCredentials(submit, page, "https://app.test", { username: "someone", password: "x" });
+    await expect(failed).rejects.toBeInstanceOf(PreconditionError);
+    await expect(failed).rejects.toThrow("the sign-in as someone failed: no verification code arrived");
   });
 });
